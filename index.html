@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <title>世界武術收藏展示館</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            background-image: url("https://i.pinimg.com/1200x/89/9c/73/899c7360a7c8738d25a07a124c8b42ca.jpg");
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+
+            background-color: rgba(0, 0, 0, 0.5);
+            /* 半透明黑色遮罩 */
+            background-blend-mode: darken;
+            /* 混合模式，讓背景圖淡化 */
+            color: rgb(255, 215, 0);
+            /* 金黃色文字，清晰顯示 */
+
+            /* 新增以下兩行，讓左右各留白 10% */
+            padding-left: 10%;
+            padding-right: 10%;
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .form-section,
+        .stats-section {
+            flex: 1;
+            border: 1px solid yellow;
+            padding: 10px;
+            border-radius: 20px 0 20px 0;
+            font-size: 18px;
+        }
+
+        .cards {
+            margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .card {
+            border: 3px solid yellow;
+            padding: 10px;
+            width: 250px;
+            background-color: #020202;
+            border-radius: 20px 0 20px 0;
+        }
+
+        .card img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+        }
+
+        .stars {
+            color: gold;
+        }
+
+        button {
+            background-color: yellow;
+            color: black;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <h1>世界武術收藏展示館</h1>
+        <div class="container">
+            <!-- 左側表單 -->
+            <div class="form-section">
+                <h2>新增收藏</h2>
+                <input v-model="newItem.name" placeholder="名稱"><br>
+
+                <!-- 混合型選單 -->
+                <select v-model="newItem.category">
+                    <option disabled value="">請選擇所屬國家</option>
+                    <option>中國武術</option>
+                    <option>韓國武術</option>
+                    <option>日本武術</option>
+                    <option>以色列武術</option>
+                    <option>蘇聯武術</option>
+                    <option>泰國武術</option>
+                    <option value="custom">自訂輸入</option>
+                </select><br>
+                <input v-if="newItem.category === 'custom'" 
+                       v-model="customCategory" 
+                       placeholder="請輸入自訂分類"><br>
+
+                <input v-model="newItem.image" placeholder="圖片網址"><br>
+                <textarea v-model="newItem.desc" placeholder="簡短介紹"></textarea><br>
+                <input type="number" v-model="newItem.stars" min="1" max="5" placeholder="推薦星數">推薦星數<br>
+                <button @click="addItem">新增收藏</button>
+
+                <!-- 警告訊息顯示 -->
+                <p v-if="errorMessage" style="color:red;">{{ errorMessage }}</p>
+            </div>
+
+            <!-- 右側統計 -->
+            <div class="stats-section">
+                <h2>統計資訊</h2>
+                <p>收藏總數: {{ items.length }}</p>
+                <p>
+                    平均推薦星數: {{ averageStars }}
+                    <span class="stars">{{ '★'.repeat(Math.round(averageStars)) }}</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- 下方卡片列表 -->
+        <div>
+            <h2>收藏列表</h2>
+            <select v-model="filterCategory">
+                <option value="">全部</option>
+                <option>中國武術</option>
+                <option>韓國武術</option>
+                <option>日本武術</option>
+                <option>以色列武術</option>
+                <option>蘇聯武術</option>
+                <option>泰國武術</option>
+            </select>
+            <div class="cards">
+                <!-- 修正點：使用過濾後的陣列，並傳遞物件本身或唯一識別碼來執行刪除 -->
+                <div v-for="item in filteredItems" :key="item.name" class="card">
+                    <h3>{{ item.name }}</h3>
+                    <p>{{ item.category }}</p>
+                    <img :src="item.image" alt="武術圖片">
+                    <p v-if="item.showDesc">{{ item.desc }}</p>
+                    <button @click="item.showDesc = !item.showDesc">
+                        {{ item.showDesc ? '隱藏介紹' : '顯示介紹' }}
+                    </button>
+                    <p class="stars">推薦: {{ '★'.repeat(item.stars) }}</p>
+                    <button @click="deleteItem(item)">刪除</button>
+                </div>
+            </div>
+            <p v-if="items.length === 0">目前沒有收藏資料，請新增！</p>
+        </div>
+    </div>
+
+<script>
+  // 引入vue3的createApp、ref、reactive、computed等API，建立Vue應用程式
+const { createApp, ref, reactive, computed } = Vue;
+// 並在setup函式中定義響應式狀態、計算屬性和方法，最後將應用程式掛載到HTML中的#app元素上。
+createApp({
+  setup() {
+    // 響應式狀態 (State)
+    // reactive：Vue 的響應式函式，專門用來定義內部物件的開始資料。
+    const newItem = reactive({ name: '', category: '', image: '', desc: '', stars: 3 });
+    const customCategory = ref('');
+    const filterCategory = ref('');
+    const errorMessage = ref('');
+    
+    const items = ref([
+      {
+        name: '八極拳',
+        category: '中國武術',
+        image: 'https://pic.pimg.tw/hsu363/1404700441-4150683991.jpg',
+        desc: '八極拳是中國北派傳統武術中的著名拳法，以剛猛暴烈、近身短打的實戰風格聞名於世。',
+        stars: 5,
+              // false：布林值（Boolean），初始值為不顯示介紹
+        showDesc: false
+      },
+      {
+        name: '截拳道',
+        category: '中國武術',
+        image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSDByKka59OS4o5pzBiRqhg31nepnV8olRXAA&s',
+        desc: '截拳道是由李小龍於1967年創立的獨特格鬥哲學與智慧武道。',
+        stars: 5,
+        showDesc: false
+      },
+      {
+        name: '馬伽術',
+        category: '以色列武術',
+        image: 'https://pgw.udn.com.tw/gw/photo.php?u=/photo/2023/12/11/realtime/28103554.png&s=Y&x=56&y=0&sw=1266&sh=844&exp=3600&w=800',
+        desc: '馬伽術是以色列最著名的國技武術，直譯為「接觸格鬥」。',
+        stars: 4,
+        showDesc: false
+      },
+      {
+        name: '泰拳',
+        category: '泰國武術',
+        image: 'https://images.plurk.com/j7WR-1ZSQSbUpf93zDNDuomDNY2.jpg',
+        desc: '泰拳是泰國的傳統徒手搏擊武術，以剛猛、實用與強大的殺傷力著稱。',
+        stars: 4,
+        showDesc: false
+      }
+    ]);
+
+    // 計算屬性 (Computed)
+    // 計算推薦星數的平均值，並格式化為小數點後兩位。
+    const averageStars = computed(() => {
+      if (items.value.length === 0) return 0;
+    // items專案為ref定義的響應式變數，實際資料存放在items.value中，因此在計算平均星數時需要使用items.value來訪問陣列。
+    //  sum：自訂常數名稱（總和）。
+    // items.value.reduce(：呼叫陣列的累加方法。
+    // acc：累加器（accumulator），用來收集每次計算後的累計值。
+    // item：陣列當前巡迴到的那一個武術物件。
+    // => acc + item.stars：每次巡迴，都把先前的累計值加上目前物件的星數。
+    // , 0：reduce 方法的第二個參數，代表累加的初始值從 0 開始。
+      const sum = items.value.reduce((acc, item) => acc + item.stars, 0);
+      // return：回傳最終計算結果。
+      // /：除法符號。
+      // .toFixed(2)：將除完的浮點數強制四捨五入保留到「小數點後第 2 位」，並轉為字串。
+      return (sum / items.value.length).toFixed(2);
+    });
+
+    const filteredItems = computed(() => {
+      // !：驚嘆號，代表「邏輯非」（Not），用來判斷變數是否為空字串或無值。
+      // return items.value：如果沒有選擇任何過濾分類，就直接回傳原始的完整陣列。
+      if (!filterCategory.value) return items.value;
+      // .filter(：陣列的方法，用來過濾出符合條件的新陣列。
+      // item => item.category === filterCategory.value：檢查每一個物件的分類，是否等於使用者目前在下拉選單選擇的值。
+      return items.value.filter(item => item.category === filterCategory.value);
+    });
+
+    // 方法 (Methods)
+    const addItem = () => {
+      // 清空先前的錯誤訊息。注意 ref 變數在 JS 中要給值必須使用 .value =，這是 Vue 3 中 ref 定義的響應式變數的特性。
+      errorMessage.value = '';
+
+      // 驗證
+      // trim()：字串方法，用來自動刪除字串前後的「空白字元」。
+      // return;：直接結束函式，不執行下方的新增邏輯。
+      if (!newItem.name.trim()) {
+        errorMessage.value = '⚠️ 請輸入名稱';
+        return;
+      }
+      if (!newItem.category) {
+        errorMessage.value = '⚠️ 請選擇所屬國家';
+        return;
+      }
+      if (newItem.category === 'custom' && !customCategory.value.trim()) {
+        errorMessage.value = '⚠️ 請輸入自訂分類';
+        return;
+      }
+      if (!newItem.image.trim()) {
+        errorMessage.value = '⚠️ 請輸入圖片網址';
+        return;
+      }
+
+      // 建立新資料物件
+      // ?、:：三元運算子（條件 ? 成立回傳此值 : 不成立回傳此值）。
+      // 如果分類選了 'custom'，就採用使用者自訂輸入的字串，否則就採用下拉選單選到的國家。
+      const categoryValue = newItem.category === 'custom' ? customCategory.value : newItem.category;
+      // .push(：陣列方法，將新資料推入陣列的最尾端。
+      // ...newItem：展開運算子（Spread Operator）
+      // ，把 newItem 物件裡面的所有屬性（name, image, desc, stars）複製一份拆解出來放進新物件。
+      // category: categoryValue：將 category 欄位覆蓋更新為最終確認的分類名稱。
+      items.value.push({
+        ...newItem,
+        category: categoryValue,
+        showDesc: false
+      });
+
+      // 重置表單
+      Object.assign(newItem, { name: '', category: '', image: '', desc: '', stars: 3 });
+      customCategory.value = '';
+    };
+
+    const deleteItem = (targetItem) => {
+      // 修正原程式碼 BUG：過濾清單時，畫面的 index 不等於原始 items 的 index
+      // targetItem：參數，代表使用者點擊刪除的那一個武術物件。
+      // !==：嚴格不相等運算子。
+      // 邏輯：利用過濾功能，把陣列中「不等於該點擊物件」的所有資料重新組合成一個新陣列，並重新賦值給 items.value，從而實現刪除。
+      items.value = items.value.filter(item => item !== targetItem);
+    };
+
+    // 釋出給 HTML 模板使用
+    return {
+      newItem,
+      customCategory,
+      filterCategory,
+      errorMessage,
+      items,
+      averageStars,
+      filteredItems,
+      addItem,
+      deleteItem
+    };
+  }
+}).mount('#app');
+</script>
+
+</body>
+
+</html>
